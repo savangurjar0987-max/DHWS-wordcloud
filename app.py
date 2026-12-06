@@ -21,6 +21,37 @@ from wordcloud import WordCloud, STOPWORDS  # the word cloud drawer
 st.set_page_config(page_title="Gutenberg Word Cloud", page_icon="☁️", layout="wide")
 
 
+# A built-in backup list, used when the Gutendex search service is down/slow.
+# This way the dropdown ALWAYS has books in it.
+POPULAR_BOOKS = [
+    {"id": 1342, "title": "Pride and Prejudice", "author": "Austen, Jane"},
+    {"id": 84, "title": "Frankenstein", "author": "Shelley, Mary Wollstonecraft"},
+    {"id": 11, "title": "Alice's Adventures in Wonderland", "author": "Carroll, Lewis"},
+    {"id": 1661, "title": "The Adventures of Sherlock Holmes", "author": "Doyle, Arthur Conan"},
+    {"id": 244, "title": "A Study in Scarlet", "author": "Doyle, Arthur Conan"},
+    {"id": 2701, "title": "Moby Dick", "author": "Melville, Herman"},
+    {"id": 345, "title": "Dracula", "author": "Stoker, Bram"},
+    {"id": 98, "title": "A Tale of Two Cities", "author": "Dickens, Charles"},
+    {"id": 1400, "title": "Great Expectations", "author": "Dickens, Charles"},
+    {"id": 46, "title": "A Christmas Carol", "author": "Dickens, Charles"},
+    {"id": 174, "title": "The Picture of Dorian Gray", "author": "Wilde, Oscar"},
+    {"id": 76, "title": "Adventures of Huckleberry Finn", "author": "Twain, Mark"},
+    {"id": 74, "title": "The Adventures of Tom Sawyer", "author": "Twain, Mark"},
+    {"id": 2554, "title": "Crime and Punishment", "author": "Dostoyevsky, Fyodor"},
+    {"id": 2600, "title": "War and Peace", "author": "Tolstoy, Leo"},
+    {"id": 1260, "title": "Jane Eyre", "author": "Bronte, Charlotte"},
+    {"id": 768, "title": "Wuthering Heights", "author": "Bronte, Emily"},
+    {"id": 5200, "title": "Metamorphosis", "author": "Kafka, Franz"},
+    {"id": 120, "title": "Treasure Island", "author": "Stevenson, Robert Louis"},
+    {"id": 1184, "title": "The Count of Monte Cristo", "author": "Dumas, Alexandre"},
+    {"id": 36, "title": "The War of the Worlds", "author": "Wells, H. G."},
+    {"id": 35, "title": "The Time Machine", "author": "Wells, H. G."},
+    {"id": 1232, "title": "The Prince", "author": "Machiavelli, Niccolo"},
+    {"id": 1524, "title": "Hamlet", "author": "Shakespeare, William"},
+    {"id": 100, "title": "The Complete Works of William Shakespeare", "author": "Shakespeare, William"},
+]
+
+
 # ------------------------------------------------------------------
 # 3. HELPER FUNCTIONS  (almost identical to the notebook)
 # ------------------------------------------------------------------
@@ -43,7 +74,7 @@ def get_with_retry(url, params=None, timeout=30, tries=2):
 @st.cache_data(ttl=3600, show_spinner=False)
 def search_books(query, max_results=25):
     """Search Gutenberg through the Gutendex API. Empty query = popular books."""
-    response = get_with_retry("https://gutendex.com/books", params={"search": query})
+    response = get_with_retry("https://gutendex.com/books", params={"search": query}, timeout=10)
     response.raise_for_status()
     data = response.json()
 
@@ -148,13 +179,13 @@ if manual_id > 0:
 else:
     try:
         books = search_books(query.strip())
-    except Exception as error:
-        st.error(f"Search failed (Gutendex may be slow or busy). Try again in a minute.\n\n{error}")
-        st.stop()                                   # stop drawing the rest of the page
-
-    if not books:
-        st.warning("No books found. Try different words.")
-        st.stop()
+        if not books:
+            st.warning("No books matched your search. Showing popular books instead.")
+            books = POPULAR_BOOKS
+    except Exception:
+        st.warning("The Gutendex search service is slow or busy right now, so here is a "
+                   "built-in list of popular books instead. Search will work again later.")
+        books = POPULAR_BOOKS
 
     labels = {b["id"]: f"{b['title']} — {b['author']}" for b in books}
     # selectbox shows the labels but gives back the ID the user picked
